@@ -7,6 +7,8 @@
 <title>歌詞播放器</title>
 <style>
 body{margin:0;background:#000;color:#fff;font-family:sans-serif;overflow:hidden}
+  body:not(.dev){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#bar{pointer-events:none}
 body.dev{overflow:auto}
 #wrap{width:100%;max-width:none;margin:0}
 .vid{position:relative;width:100%;aspect-ratio:16/9}
@@ -55,6 +57,9 @@ var q = new URLSearchParams(location.search);
 var DEV = q.has("tap");
 var songId = q.get("song");
 if (DEV) document.body.className = "dev";
+  if (!DEV) ["contextmenu","copy","cut","dragstart","selectstart"].forEach(function(ev){
+  document.addEventListener(ev, function(e){ e.preventDefault(); });
+});
 
 var YT_ORIGIN = "https://www.youtube.com", NICO_ORIGIN = "https://embed.nicovideo.jp";
 var SITE = "youtube", VIDEO_ID = "", lyrics = [], times = [], ends = [];
