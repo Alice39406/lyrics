@@ -6,81 +6,111 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>歌詞播放器</title>
 <style>
+:root{--devw:440px} /* 打軸時影片區的最大寬度，想更小就改這個數字 */
 body{margin:0;background:#000;color:#fff;font-family:sans-serif;overflow:hidden}
-  body:not(.dev){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#bar{pointer-events:none}
+body:not(.dev){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.dev{overflow:auto}
 #wrap{width:100%;max-width:none;margin:0}
 .vid{position:relative;width:100%;aspect-ratio:16/9}
 #holder{position:absolute;top:0;left:0;width:100%;height:100%}
 #holder iframe{width:100%;height:100%;border:0}
-#bar{background:#000;color:#fff;height:72px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 12px;box-sizing:border-box;overflow:hidden;font-size:clamp(13px,2.4vw,30px);line-height:1.5}
-/* 以下只在網址帶 tap 時才顯示（製作用） */
-#setup{display:none;padding:10px;background:#111}
+#bar{background:#000;color:#fff;height:72px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 12px;box-sizing:border-box;overflow:hidden;font-size:clamp(13px,2.4vw,30px);line-height:1.5;pointer-events:none}
+
+/* ===== 以下只在網址帶 tap 時才生效（製作用），不影響最後嵌入的版面 ===== */
+#right,.ctl,#dbg,#outbar,#out,#box,#setup{display:none}
+.dev #right{display:flex;flex:1;min-width:0;flex-direction:column;gap:8px}
+.dev .ctl,.dev #dbg,.dev #box,.dev #out{display:block}
+.dev #outbar{display:flex;align-items:center;gap:8px}
+.dev #wrap{display:flex;gap:12px;height:100vh;padding:8px;box-sizing:border-box}
+.dev #left{flex:0 0 min(44vw,var(--devw));min-width:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.dev .vid{flex:0 0 auto}
+.dev #bar{height:64px;font-size:16px;border:1px solid #333;flex:0 0 auto}
+#setup{padding:10px;background:#111}
 #setup input,#setup textarea{width:100%;box-sizing:border-box;margin-bottom:6px}
-#dbg{display:none;padding:4px 10px;background:#222;font-size:13px;color:#9cf}
-#box{display:none;height:260px;overflow-y:auto;padding:10px;background:#111;line-height:1.9;text-align:center;font-size:16px;position:relative}
-#box div{opacity:.45;cursor:pointer;transition:.2s}
-#box div.active{opacity:1;color:#ff6b81;font-weight:bold}
-#box div.gap{height:14px;cursor:default}
-.ctl{display:none;text-align:center;padding:8px}
-.ctl button{margin:3px}
-#out{display:none;width:100%;box-sizing:border-box}
-.dev #box,.dev #dbg{display:block}
-.dev .ctl{display:block}
-button{font-size:15px;padding:6px 14px}
+#dbg{padding:4px 10px;background:#222;font-size:12px;color:#9cf}
+.ctl{padding:2px 0}
+#modes{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+#modes button.on{background:#ff6b81;color:#fff;border-color:#ff6b81}
+#stEl{font-size:13px;color:#ddd;margin:4px 0 8px;min-height:36px;line-height:1.5}
+.big{font-size:20px;padding:12px 28px}
+.big.endc{background:#c0392b;color:#fff}
+.hint{font-size:12px;color:#888;line-height:1.6;margin-top:8px}
+#box{flex:1;min-height:0;overflow-y:auto;padding:6px;background:#111;position:relative;font-size:14px}
+.row{display:flex;align-items:center;gap:5px;padding:3px 4px;border-radius:4px}
+.row.active{background:#2a1d22;outline:1px solid #ff6b81}
+.row.gaprow{opacity:.6;font-size:12px}
+.row .no{width:26px;text-align:right;color:#888;cursor:pointer;flex:0 0 auto}
+.row input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid #333;padding:3px 5px;font-size:14px}
+.row .tm{font-variant-numeric:tabular-nums;font-size:12px;color:#9cf;white-space:nowrap;cursor:pointer;flex:0 0 auto;min-width:112px;text-align:center}
+.row button{font-size:12px;padding:2px 6px;flex:0 0 auto}
+#out{width:100%;box-sizing:border-box;height:150px;font-size:12px}
+button{font-size:14px;padding:5px 12px}
+@media (max-width:820px){
+  .dev #wrap{display:block;height:auto}
+  .dev #left{max-width:380px;margin:0 auto}
+  .dev #right{display:block}
+  .dev #box{height:320px}
+}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div class="vid"><div id="holder"></div></div>
-  <div id="bar"></div>
-  <div id="dbg"></div>
-  <div id="setup">
-    <div style="margin-bottom:6px">新增歌曲：貼上 YouTube 或 niconico 的影片網址（或影片 ID）與歌詞，段落之間空一行</div>
-    <input id="vurl" placeholder="https://www.youtube.com/watch?v=...　或　https://www.nicovideo.jp/watch/sm9">
-    <textarea id="ltext" rows="10" placeholder="歌詞"></textarea>
-    <button id="start">載入影片與歌詞</button>
+  <div id="left">
+    <div class="vid"><div id="holder"></div></div>
+    <div id="bar"></div>
+    <div class="ctl">
+      <div id="modes">
+        <button data-m="preview" class="on">預覽</button>
+        <button data-m="both">開始＋結束</button>
+        <button data-m="start">只標開始</button>
+        <button data-m="end">只補結束</button>
+      </div>
+      <div id="stEl"></div>
+      <button id="main" class="big">▶ 標記開始</button>
+      <button id="undo">↩ 上一步</button>
+      <div class="hint">
+        開始＋結束：先按「標記開始」，唱完再按「標記結束」，字幕才換下一句。<br>
+        只標開始：按「標記開始」就換下一句，之後用「只補結束」補結束時間。<br>
+        只補結束：播放時依已標的開始時間顯示，唱完按「標記結束」。<br>
+        快捷鍵：空白鍵＝標記（焦點要在本頁，不能在影片上，先點一下空白處）。
+      </div>
+    </div>
+    <div id="dbg"></div>
   </div>
-  <div id="box"></div>
-  <div class="ctl">
-    <button id="tapmode">打軸模式：關</button>
-    <button id="endmode">補結束時間：關</button><br>
-    <button id="mark" style="display:none">▶ 標記開始</button>
-    <button id="markend" style="display:none">■ 標記結束</button>
-    <button id="undo" style="display:none">↩ 上一步</button>
+  <div id="right">
+    <div id="setup">
+      <div style="margin-bottom:6px">新增歌曲：貼上 YouTube 或 niconico 的影片網址（或影片 ID）與歌詞，段落之間空一行</div>
+      <input id="vurl" placeholder="https://www.youtube.com/watch?v=...　或　https://www.nicovideo.jp/watch/sm9">
+      <textarea id="ltext" rows="10" placeholder="歌詞"></textarea>
+      <button id="start">載入影片與歌詞</button>
+    </div>
+    <div id="box"></div>
+    <div id="outbar"><button id="copy">複製 JSON</button><span style="font-size:12px;color:#888">下方是目前完整的歌曲資料，隨時可複製</span></div>
+    <textarea id="out" readonly></textarea>
   </div>
-  <textarea id="out" rows="12" readonly></textarea>
 </div>
 <script>
 var q = new URLSearchParams(location.search);
 var DEV = q.has("tap");
 var songId = q.get("song");
 if (DEV) document.body.className = "dev";
-  if (!DEV) ["contextmenu","copy","cut","dragstart","selectstart"].forEach(function(ev){
+if (!DEV) ["contextmenu","copy","cut","dragstart","selectstart"].forEach(function(ev){
   document.addEventListener(ev, function(e){ e.preventDefault(); });
 });
 
 var YT_ORIGIN = "https://www.youtube.com", NICO_ORIGIN = "https://embed.nicovideo.jp";
-var SITE = "youtube", VIDEO_ID = "", lyrics = [], times = [], ends = [];
+var SITE = "youtube", VIDEO_ID = "";
+var items = [];   // 全部行（含空行）：{t:文字, s:開始, e:結束}，t 為空字串＝段落空行
+var L = [];       // 只含有文字的行（播放與打軸用）
+var mode = "preview", phase = 0, wkItem = null, shown = null, endStack = [];
 var bar = document.getElementById("bar"), box = document.getElementById("box"),
-    setup = document.getElementById("setup"), dbg = document.getElementById("dbg");
-var els = [], texts = [], frame = null;
+    setup = document.getElementById("setup"), dbg = document.getElementById("dbg"),
+    out = document.getElementById("out"), stEl = document.getElementById("stEl"),
+    mainBtn = document.getElementById("main"), undoBtn = document.getElementById("undo"),
+    cpBtn = document.getElementById("copy");
+var frame = null;
 var lastTime = 0, lastStamp = 0, state = -1, rate = 1, connected = false, tries = 0;
 var nicoPlaying = false, nicoMul = 1000, nicoLen = 0, nicoDur = 0;
-
-// ---------- 歌詞清單（僅製作模式可見） ----------
-function buildList(){
-  box.innerHTML = ""; els = []; texts = [];
-  lyrics.forEach(function(t){
-    var p = document.createElement("div");
-    if (t === "") { p.className = "gap"; box.appendChild(p); return; }
-    p.textContent = t;
-    var i = els.length;
-    p.onclick = function(){ if (times[i] != null) seekTo(times[i]); };
-    box.appendChild(p); els.push(p); texts.push(t);
-  });
-}
 
 // ---------- 與播放器溝通 ----------
 function send(obj){
@@ -123,7 +153,6 @@ function buildPlayer(){
     });
   }
 }
-// niconico 的時間單位（秒或毫秒）依影片長度自動判斷
 function calibrate(){
   if (nicoDur > 0 && nicoLen > 0) nicoMul = nicoDur > nicoLen * 100 ? 1000 : 1;
   else if (nicoDur > 0) nicoMul = nicoDur > 20000 ? 1000 : 1;
@@ -170,14 +199,28 @@ function seekTo(sec){
   lastTime = sec; lastStamp = performance.now();
 }
 
-// ---------- 讀取歌曲資料 ----------
+// ---------- 資料 ----------
+function refresh(){
+  var oldIdx = L.indexOf(wkItem);
+  L = items.filter(function(x){ return x.t !== ""; });
+  if (wkItem && L.indexOf(wkItem) < 0) { wkItem = L[Math.min(Math.max(oldIdx, 0), L.length - 1)] || null; phase = 0; }
+  if (shown && L.indexOf(shown) < 0) shown = null;
+}
+function fromData(d){
+  items = []; wkItem = null; shown = null;
+  var k = 0, T = d.times || [], E = d.ends || [];
+  (d.lyrics || []).forEach(function(t){
+    if (t === "") items.push({ t: "", s: null, e: null });
+    else { items.push({ t: t, s: T[k] != null ? T[k] : null, e: E[k] != null ? E[k] : null }); k++; }
+  });
+  refresh();
+}
 function load(d){
   SITE = d.site === "nico" ? "nico" : "youtube";
   VIDEO_ID = d.video;
-  lyrics = d.lyrics || [];
-  times = d.times || [];
-  ends = d.ends || [];
-  buildList(); buildPlayer();
+  fromData(d);
+  wkItem = L[0] || null; phase = 0;
+  renderList(); buildPlayer(); showOut(); updateStatus();
 }
 function showSetup(){ if (DEV) setup.style.display = "block"; }
 
@@ -221,106 +264,231 @@ document.getElementById("start").onclick = function(){
   setup.style.display = "none";
 };
 
-// ---------- 顯示目前歌詞 ----------
-var cur = -1, tap = false, endMode = false, next = 0, rec = [], endRec = [], endStack = [];
-function setActive(idx){
-  if (idx === cur) return;
-  if (DEV) {
-    if (cur >= 0 && els[cur]) els[cur].classList.remove("active");
-    if (idx >= 0 && els[idx]) {
-      var el = els[idx]; el.classList.add("active");
-      box.scrollTo({ top: el.offsetTop - box.clientHeight/2 + el.clientHeight/2, behavior: "smooth" });
-    }
+// ---------- 字幕列顯示 ----------
+function updateBar(){ bar.textContent = shown ? shown.t : ""; }
+function show(it){
+  if (it === shown) return;
+  if (DEV && shown && shown.row) shown.row.classList.remove("active");
+  shown = it;
+  if (DEV && it && it.row) {
+    it.row.classList.add("active");
+    box.scrollTo({ top: it.row.offsetTop - box.clientHeight/2 + it.row.clientHeight/2, behavior: "smooth" });
   }
-  bar.textContent = idx >= 0 ? texts[idx] : "";
-  cur = idx;
+  updateBar();
 }
 setInterval(function(){
   var t = getTime();
   if (DEV) {
     dbg.textContent = "播放器：" + SITE + "　已連線：" + (connected ? "是" : "否") +
       "　播放時間：" + t.toFixed(1) + " 秒" + (SITE === "nico" ? "　（時間單位倍率 " + nicoMul + "）" : "");
+    if (mode === "both" || mode === "start") return;   // 打軸中，字幕由打軸進度決定
   }
-  if (tap || !times.length) return;
-  var idx = -1;
-  for (var i = 0; i < times.length; i++) { if (t >= times[i]) idx = i; else break; }
-  if (idx >= 0 && ends[idx] != null && ends[idx] > times[idx] && t >= ends[idx]) idx = -1;
-  setActive(idx);
+  var best = null, bs = -1;
+  L.forEach(function(it){ if (it.s != null && it.s <= t && it.s >= bs) { best = it; bs = it.s; } });
+  if (best && best.e != null && best.e > best.s && t >= best.e) best = null;
+  show(best);
 }, 150);
 
 // ---------- 製作工具（僅網址帶 tap 時可用） ----------
-var tapBtn = document.getElementById("tapmode"), endBtn = document.getElementById("endmode"),
-    markBtn = document.getElementById("mark"), markEndBtn = document.getElementById("markend"),
-    undoBtn = document.getElementById("undo"), out = document.getElementById("out");
-
 function fmt(a){
   return "[" + a.map(function(n){ return n == null ? "null" : n.toFixed(2); }).join(",") + "]";
 }
-function padEnds(){
-  var a = [];
-  for (var i = 0; i < els.length; i++) a.push(ends[i] != null ? ends[i] : null);
-  return a;
+function fmtTm(it){
+  return (it.s != null ? it.s.toFixed(2) : "—") + " → " + (it.e != null ? it.e.toFixed(2) : "—");
 }
-function outJSON(t, e){
-  return '{\n"site": ' + JSON.stringify(SITE) + ',\n"video": ' + JSON.stringify(VIDEO_ID) + ',\n"lyrics": [\n' +
-    lyrics.map(function(s){ return JSON.stringify(s); }).join(",\n") +
-    '\n],\n"times": ' + fmt(t) + ',\n"ends": ' + fmt(e) + '\n}';
-}
+function touch(it){ if (it.tm) it.tm.textContent = fmtTm(it); }
 function showOut(){
-  if (tap) out.value = outJSON(rec, endRec);
-  else if (endMode) out.value = outJSON(times, padEnds());
-  else out.value = "";
+  if (!DEV) return;
+  out.value = '{\n"site": ' + JSON.stringify(SITE) + ',\n"video": ' + JSON.stringify(VIDEO_ID) + ',\n"lyrics": [\n' +
+    items.map(function(it){ return JSON.stringify(it.t); }).join(",\n") +
+    '\n],\n"times": ' + fmt(L.map(function(x){ return x.s; })) +
+    ',\n"ends": ' + fmt(L.map(function(x){ return x.e; })) + '\n}';
 }
-function ui(){
-  var on = tap || endMode;
-  markBtn.style.display = tap ? "inline-block" : "none";
-  markEndBtn.style.display = on ? "inline-block" : "none";
-  undoBtn.style.display = on ? "inline-block" : "none";
-  out.style.display = on ? "block" : "none";
-  tapBtn.textContent = "打軸模式：" + (tap ? "開" : "關");
-  endBtn.textContent = "補結束時間：" + (endMode ? "開" : "關");
+function copyOut(){
+  var done = function(){ cpBtn.textContent = "已複製 ✔"; setTimeout(function(){ cpBtn.textContent = "複製 JSON"; }, 1500); };
+  var fb = function(){ out.select(); try { document.execCommand("copy"); } catch(e){} done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(done, fb);
+  else fb();
 }
-tapBtn.onclick = function(){
-  if (!els.length) { alert("請先載入歌曲"); return; }
-  tap = !tap; if (tap) endMode = false;
-  rec = []; endRec = []; next = 0;
-  ui(); showOut(); setActive(tap ? 0 : -1);
-};
-endBtn.onclick = function(){
-  if (!els.length) { alert("請先載入歌曲"); return; }
-  endMode = !endMode; if (endMode) tap = false;
-  endStack = [];
-  ui(); showOut();
-};
-markBtn.onclick = function(){
-  if (!tap || next >= els.length) return;
-  rec.push(getTime()); endRec.push(null); next++; showOut();
-  setActive(next < els.length ? next : els.length - 1);
-};
-markEndBtn.onclick = function(){
+function span(cls, text){
+  var s = document.createElement("span");
+  if (cls) s.className = cls;
+  s.textContent = text;
+  return s;
+}
+function mkBtn(label, title, fn){
+  var b = document.createElement("button");
+  b.textContent = label; b.title = title;
+  b.onclick = function(e){ e.stopPropagation(); fn(); b.blur(); };
+  return b;
+}
+function renderList(){
+  if (!DEV) return;
+  var st = box.scrollTop;
+  box.innerHTML = "";
+  var n = 0;
+  items.forEach(function(it, ix){
+    var row = document.createElement("div");
+    row.className = "row";
+    it.row = row;
+    if (it.t === "") {
+      row.className += " gaprow";
+      row.appendChild(span("no", ""));
+      var lab = span("", "── 段落空行 ──"); lab.style.flex = "1";
+      row.appendChild(lab);
+      row.appendChild(mkBtn("＋", "在下方新增一行歌詞", function(){ insertAfter(ix, { t: "新歌詞", s: null, e: null }, true); }));
+      row.appendChild(mkBtn("✕", "刪除這個空行", function(){ removeAt(ix); }));
+    } else {
+      n++;
+      var no = span("no", String(n)); no.title = "跳到這一句"; no.onclick = function(){ gotoLine(it); };
+      var inp = document.createElement("input"); inp.type = "text"; inp.value = it.t;
+      inp.onchange = function(){ commitText(it, inp.value); };
+      var tm = span("tm", fmtTm(it)); tm.title = "點一下跳到這句開始"; tm.onclick = function(){ if (it.s != null) seekTo(it.s); };
+      it.tm = tm;
+      row.appendChild(no); row.appendChild(inp); row.appendChild(tm);
+      row.appendChild(mkBtn("↻", "從這句重新打軸", function(){ retap(it); }));
+      row.appendChild(mkBtn("＋", "在下方新增一行歌詞", function(){ insertAfter(ix, { t: "新歌詞", s: null, e: null }, true); }));
+      row.appendChild(mkBtn("空", "在下方新增空行", function(){ insertAfter(ix, { t: "", s: null, e: null }, false); }));
+      row.appendChild(mkBtn("✕", "刪除這句", function(){ removeAt(ix); }));
+    }
+    box.appendChild(row);
+  });
+  box.scrollTop = st;
+  if (shown && shown.row) shown.row.classList.add("active");
+}
+function afterEdit(){
+  refresh(); renderList(); updateBar(); showOut(); updateStatus();
+  if (mode === "both" || mode === "start") show(wkItem);
+}
+function commitText(it, v){
+  v = v.trim();
+  it.t = v;
+  if (v === "") { it.s = null; it.e = null; }
+  afterEdit();
+}
+function insertAfter(ix, item, focusIt){
+  items.splice(ix + 1, 0, item);
+  afterEdit();
+  if (focusIt) {
+    var r = box.children[ix + 1];
+    var inp = r && r.querySelector("input");
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+function removeAt(ix){
+  items.splice(ix, 1);
+  afterEdit();
+}
+function gotoLine(it){
+  if (mode === "both" || mode === "start") { wkItem = it; phase = 0; show(it); updateStatus(); }
+  if (it.s != null) seekTo(it.s);
+}
+function retap(it){
+  var old = it.s;
+  if (mode !== "both" && mode !== "start") setMode("both");
+  wkItem = it; phase = 0; it.s = null; it.e = null; touch(it);
+  show(it); updateStatus(); showOut();
+  if (old != null) seekTo(Math.max(0, old - 3));
+}
+
+function setMode(m){
+  mode = m; phase = 0; endStack = [];
+  var bs = document.querySelectorAll("#modes button");
+  for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-m") === m);
+  if (m === "both" || m === "start") {
+    if (!wkItem || L.indexOf(wkItem) < 0) wkItem = L[0] || null;
+    show(wkItem);
+  } else show(null);
+  updateStatus();
+}
+function updateStatus(){
+  if (!DEV) return;
+  var s, i = L.indexOf(wkItem);
+  if (mode === "preview") s = "預覽：字幕列依已標記的時間顯示，可直接播放檢查。";
+  else if (mode === "end") s = "播放中，當顯示的那句唱完時按「標記結束」。";
+  else if (!L.length) s = "沒有歌詞可打軸。";
+  else if (phase === 2) s = "全部完成 ✔ 可切到「預覽」檢查，再複製 JSON。";
+  else s = "第 " + (i + 1) + " / " + L.length + " 句：" + (phase === 0 ? "等待標記開始" : "已標記開始，等待標記結束");
+  stEl.textContent = s;
+  var isEnd = mode === "end" || (mode === "both" && phase === 1);
+  mainBtn.style.display = undoBtn.style.display = mode === "preview" ? "none" : "inline-block";
+  mainBtn.textContent = isEnd ? "■ 標記結束" : (phase === 2 ? "✔ 完成" : "▶ 標記開始");
+  mainBtn.classList.toggle("endc", isEnd);
+}
+function advance(){
+  var i = L.indexOf(wkItem);
+  if (i >= 0 && i < L.length - 1) { wkItem = L[i + 1]; phase = 0; }
+  else phase = 2;
+  show(wkItem); updateStatus();
+}
+function markMain(){
+  if (!DEV || mode === "preview") return;
   var t = getTime();
-  if (tap) {
-    if (!rec.length) return;
-    endRec[rec.length - 1] = t; showOut();
-  } else if (endMode) {
-    if (cur < 0) return;
-    ends[cur] = t; endStack.push(cur); showOut();
+  if (mode === "end") {
+    if (!shown || shown.s == null || t <= shown.s) return;
+    endStack.push({ it: shown, prev: shown.e });
+    shown.e = t; touch(shown); showOut();
+    return;
   }
-};
-undoBtn.onclick = function(){
-  if (tap) {
-    if (!rec.length) return;
-    var L = rec.length - 1;
-    if (endRec[L] != null) { endRec[L] = null; seekTo(rec[L]); }
-    else { rec.pop(); endRec.pop(); next--; setActive(next); seekTo(rec[next-1] || 0); }
-    showOut();
-  } else if (endMode) {
-    if (!endStack.length) return;
-    var i = endStack.pop(); ends[i] = null;
-    if (times[i] != null) seekTo(times[i]);
-    showOut();
+  if (!wkItem || phase === 2) return;
+  if (mode === "both" && phase === 1) {
+    wkItem.e = (wkItem.s != null && t > wkItem.s) ? t : null;
+    touch(wkItem); advance();
+  } else {
+    wkItem.s = t; wkItem.e = null; touch(wkItem);
+    if (mode === "both") { phase = 1; updateStatus(); } else advance();
   }
-};
+  showOut();
+}
+function undo(){
+  if (!DEV || mode === "preview") return;
+  if (mode === "end") {
+    var x = endStack.pop();
+    if (!x) return;
+    x.it.e = x.prev; touch(x.it);
+    if (x.it.s != null) seekTo(Math.max(0, x.it.s - 1));
+    showOut();
+    return;
+  }
+  if (!wkItem) return;
+  var i = L.indexOf(wkItem), b;
+  if (mode === "both" && phase === 1) {
+    b = wkItem.s; wkItem.s = null; phase = 0; touch(wkItem);
+    if (b != null) seekTo(Math.max(0, b - 2));
+  } else if (phase === 2) {
+    b = wkItem.s;
+    if (mode === "both") { wkItem.e = null; phase = 1; }
+    else { wkItem.s = null; phase = 0; }
+    touch(wkItem);
+    if (b != null) seekTo(Math.max(0, b - 2));
+  } else if (i > 0) {
+    wkItem = L[i - 1];
+    b = wkItem.s;
+    if (mode === "both") { wkItem.e = null; phase = 1; }
+    else { wkItem.s = null; wkItem.e = null; phase = 0; }
+    touch(wkItem);
+    if (b != null) seekTo(Math.max(0, b - 2));
+  }
+  show(wkItem); showOut(); updateStatus();
+}
+
+if (DEV) {
+  var mb = document.querySelectorAll("#modes button");
+  for (var k = 0; k < mb.length; k++) mb[k].onclick = function(){ setMode(this.getAttribute("data-m")); this.blur(); };
+  mainBtn.onclick = function(){ markMain(); this.blur(); };
+  undoBtn.onclick = function(){ undo(); this.blur(); };
+  cpBtn.onclick = copyOut;
+  document.addEventListener("keydown", function(e){
+    var tg = e.target && e.target.tagName;
+    if (tg === "INPUT" || tg === "TEXTAREA") return;
+    if (e.code === "Space" && mode !== "preview") {
+      e.preventDefault();
+      if (tg === "BUTTON") e.target.blur();
+      markMain();
+    }
+  });
+  setMode("preview");
+}
 </script>
 </body>
 </html>
