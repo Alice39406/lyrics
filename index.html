@@ -41,7 +41,9 @@ body.dev{overflow:auto}
 .row.gaprow{opacity:.6;font-size:12px}
 .row .no{width:26px;text-align:right;color:#888;cursor:pointer;flex:0 0 auto}
 .row input{flex:1;min-width:0;background:#000;color:#fff;border:1px solid #333;padding:3px 5px;font-size:14px}
-.row .tm{font-variant-numeric:tabular-nums;font-size:12px;color:#9cf;white-space:nowrap;cursor:pointer;flex:0 0 auto;min-width:112px;text-align:center}
+.row .tin{flex:0 0 auto;width:58px;text-align:center;font-variant-numeric:tabular-nums;color:#9cf;padding:3px 2px}
+.row .tin.bad{border-color:#e74c3c;background:#2b1111}
+.row .arrow{color:#666;flex:0 0 auto}
 .row button{font-size:12px;padding:2px 6px;flex:0 0 auto}
 #out{width:100%;box-sizing:border-box;height:150px;font-size:12px}
 button{font-size:14px;padding:5px 12px}
@@ -72,7 +74,8 @@ button{font-size:14px;padding:5px 12px}
         開始＋結束：先按「標記開始」，唱完再按「標記結束」，字幕才換下一句。<br>
         只標開始：按「標記開始」就換下一句，之後用「只補結束」補結束時間。<br>
         只補結束：播放時依已標的開始時間顯示，唱完按「標記結束」。<br>
-        快捷鍵：空白鍵＝標記（焦點要在本頁，不能在影片上，先點一下空白處）。
+        快捷鍵：空白鍵＝標記（焦點要在本頁，不能在影片上，先點一下空白處）。<br>
+        微調時間：點進右側清單的時間欄，按 ↑↓ 調整 0.05 秒（Shift 0.5 秒、Alt 0.01 秒），也可直接輸入；▶ 從該句前 1.5 秒開始播放。
       </div>
     </div>
     <div id="dbg"></div>
@@ -198,6 +201,14 @@ function seekTo(sec){
   else send({ event: "command", func: "seekTo", args: [sec, true] });
   lastTime = sec; lastStamp = performance.now();
 }
+function playVideoCmd(){
+  if (SITE === "nico") send({ eventName: "play" });
+  else send({ event: "command", func: "playVideo", args: [] });
+}
+function playFrom(it){
+  var b = it.s != null ? it.s : (it.e != null ? it.e - 3 : getTime());
+  seekTo(Math.max(0, b - 1.5)); playVideoCmd();
+}
 
 // ---------- 資料 ----------
 function refresh(){
@@ -293,10 +304,18 @@ setInterval(function(){
 function fmt(a){
   return "[" + a.map(function(n){ return n == null ? "null" : n.toFixed(2); }).join(",") + "]";
 }
-function fmtTm(it){
-  return (it.s != null ? it.s.toFixed(2) : "—") + " → " + (it.e != null ? it.e.toFixed(2) : "—");
+function chk(it){
+  if (!it.sIn || !it.eIn) return;
+  var bad = it.s != null && it.e != null && it.e <= it.s;
+  it.sIn.classList.toggle("bad", bad);
+  it.eIn.classList.toggle("bad", bad);
 }
-function touch(it){ if (it.tm) it.tm.textContent = fmtTm(it); }
+function touch(it){
+  if (!it.sIn || !it.eIn) return;
+  it.sIn.value = it.s != null ? it.s.toFixed(2) : "";
+  it.eIn.value = it.e != null ? it.e.toFixed(2) : "";
+  chk(it);
+}
 function showOut(){
   if (!DEV) return;
   out.value = '{\n"site": ' + JSON.stringify(SITE) + ',\n"video": ' + JSON.stringify(VIDEO_ID) + ',\n"lyrics": [\n' +
@@ -322,6 +341,42 @@ function mkBtn(label, title, fn){
   b.onclick = function(e){ e.stopPropagation(); fn(); b.blur(); };
   return b;
 }
+// 時間輸入：可直接輸入（12.35 或 1:23.4），↑↓ 微調
+function parseT(v){
+  v = (v || "").trim();
+  if (v === "") return null;
+  var m = v.match(/^(\d+):(\d+(?:\.\d+)?)$/);
+  if (m) return parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+  var n = parseFloat(v);
+  return isNaN(n) ? NaN : n;
+}
+function timeInput(it, key){
+  var inp = document.createElement("input");
+  inp.type = "text"; inp.className = "tin"; inp.inputMode = "decimal";
+  inp.placeholder = key === "s" ? "開始" : "結束";
+  inp.title = key === "s" ? "開始時間（↑↓ 微調，Shift 0.5 秒，Alt 0.01 秒）" : "結束時間（↑↓ 微調，Shift 0.5 秒，Alt 0.01 秒）";
+  inp.value = it[key] != null ? it[key].toFixed(2) : "";
+  function apply(){
+    var n = parseT(inp.value);
+    if (n !== null && isNaN(n)) return;
+    it[key] = n === null ? null : Math.max(0, n);
+    chk(it); showOut();
+  }
+  inp.oninput = apply;
+  inp.onchange = function(){ apply(); inp.value = it[key] != null ? it[key].toFixed(2) : ""; };
+  inp.onfocus = function(){ inp.select(); };
+  inp.onkeydown = function(e){
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    var step = e.shiftKey ? 0.5 : ((e.ctrlKey || e.altKey || e.metaKey) ? 0.01 : 0.05);
+    var base = it[key];
+    if (base == null) base = (key === "e" && it.s != null) ? it.s : getTime();
+    var v = Math.max(0, Math.round((base + (e.key === "ArrowUp" ? step : -step)) * 100) / 100);
+    it[key] = v; inp.value = v.toFixed(2);
+    chk(it); showOut();
+  };
+  return inp;
+}
 function renderList(){
   if (!DEV) return;
   var st = box.scrollTop;
@@ -343,9 +398,11 @@ function renderList(){
       var no = span("no", String(n)); no.title = "跳到這一句"; no.onclick = function(){ gotoLine(it); };
       var inp = document.createElement("input"); inp.type = "text"; inp.value = it.t;
       inp.onchange = function(){ commitText(it, inp.value); };
-      var tm = span("tm", fmtTm(it)); tm.title = "點一下跳到這句開始"; tm.onclick = function(){ if (it.s != null) seekTo(it.s); };
-      it.tm = tm;
-      row.appendChild(no); row.appendChild(inp); row.appendChild(tm);
+      it.sIn = timeInput(it, "s"); it.eIn = timeInput(it, "e");
+      row.appendChild(no); row.appendChild(inp);
+      row.appendChild(it.sIn); row.appendChild(span("arrow", "→")); row.appendChild(it.eIn);
+      chk(it);
+      row.appendChild(mkBtn("▶", "從這句開始前約 1.5 秒開始播放", function(){ playFrom(it); }));
       row.appendChild(mkBtn("↻", "從這句重新打軸", function(){ retap(it); }));
       row.appendChild(mkBtn("＋", "在下方新增一行歌詞", function(){ insertAfter(ix, { t: "新歌詞", s: null, e: null }, true); }));
       row.appendChild(mkBtn("空", "在下方新增空行", function(){ insertAfter(ix, { t: "", s: null, e: null }, false); }));
