@@ -53,10 +53,21 @@ button{font-size:14px;padding:5px 12px}
   .dev #right{display:block}
   .dev #box{height:320px}
 }
+#wrap{position:relative}
+#bar{padding:0 46px}
+#fs{position:absolute;right:6px;bottom:6px;width:36px;height:36px;padding:0;font-size:20px;line-height:1;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;cursor:pointer;z-index:5}
+#fs:hover{background:rgba(255,255,255,.3)}
+.dev #fs{display:none}
+/* 全螢幕，或單獨開啟頁面時：影片佔滿剩餘高度，字幕列在下方 */
+body.top #wrap,body.fs #wrap{height:100vh;height:100dvh}
+body.top #left,body.fs #left{height:100%;display:flex;flex-direction:column}
+body.top .vid,body.fs .vid{flex:1 1 auto;min-height:0;aspect-ratio:auto}
+body.top #bar,body.fs #bar{flex:0 0 auto;height:auto;min-height:72px;max-height:30vh;font-size:clamp(16px,3.4vw,42px)}
 </style>
 </head>
 <body>
 <div id="wrap">
+<button id="fs" title="全螢幕（含字幕）">⛶</button>
   <div id="left">
     <div class="vid"><div id="holder"></div></div>
     <div id="bar"></div>
@@ -97,6 +108,10 @@ var q = new URLSearchParams(location.search);
 var DEV = q.has("tap");
 var songId = q.get("song");
 if (DEV) document.body.className = "dev";
+  var CAN_FS = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+var USE_FS = CAN_FS && !DEV;   // 電腦、Android、iPad：用自製全螢幕（含字幕）
+var IS_TOP = window.top === window;
+if (IS_TOP && !DEV) document.body.classList.add("top");
 if (!DEV) ["contextmenu","copy","cut","dragstart","selectstart"].forEach(function(ev){
   document.addEventListener(ev, function(e){ e.preventDefault(); });
 });
@@ -137,13 +152,13 @@ function buildPlayer(){
   frame = document.createElement("iframe");
   if (SITE === "nico") {
     frame.src = NICO_ORIGIN + "/watch/" + encodeURIComponent(VIDEO_ID) + "?jsapi=1&playerId=lyr";
-    frame.allow = "autoplay; fullscreen";
+    frame.allow = USE_FS ? "autoplay" : "autoplay; fullscreen";
   } else {
     frame.src = YT_ORIGIN + "/embed/" + VIDEO_ID +
-      "?enablejsapi=1&playsinline=1&rel=0&origin=" + encodeURIComponent(location.origin);
-    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+      "?enablejsapi=1&playsinline=1&rel=0" + (USE_FS ? "&fs=0" : "") + "&origin=" + encodeURIComponent(location.origin);
+    frame.allow = "autoplay; encrypted-media; picture-in-picture" + (USE_FS ? "" : "; fullscreen");
   }
-  frame.allowFullscreen = true;
+  frame.allowFullscreen = !USE_FS;
   frame.referrerPolicy = "strict-origin-when-cross-origin";
   document.getElementById("holder").appendChild(frame);
   if (SITE !== "nico") {
@@ -545,6 +560,37 @@ if (DEV) {
     }
   });
   setMode("preview");
+}
+// ---------- 全螢幕（含字幕） ----------
+var fsBtn = document.getElementById("fs"), fsBox = document.getElementById("wrap");
+function fsElem(){ return document.fullscreenElement || document.webkitFullscreenElement; }
+function onFS(){
+  var on = !!fsElem();
+  document.body.classList.toggle("fs", on);
+  fsBtn.textContent = on ? "✕" : "⛶";
+  fsBtn.title = on ? "離開全螢幕" : "全螢幕（含字幕）";
+  try {
+    if (screen.orientation) {
+      if (on && screen.orientation.lock) screen.orientation.lock("landscape").catch(function(){});
+      else if (!on && screen.orientation.unlock) screen.orientation.unlock();
+    }
+  } catch(e){}
+}
+if (!DEV && fsBtn) {
+  if (USE_FS) {
+    fsBtn.onclick = function(){
+      if (fsElem()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      var r = fsBox.requestFullscreen || fsBox.webkitRequestFullscreen;
+      if (r) { var p = r.call(fsBox); if (p && p.catch) p.catch(function(){}); }
+    };
+    document.addEventListener("fullscreenchange", onFS);
+    document.addEventListener("webkitfullscreenchange", onFS);
+  } else if (!IS_TOP) {
+    fsBtn.textContent = "↗"; fsBtn.title = "在新分頁放大觀看（含字幕）";
+    fsBtn.onclick = function(){ window.open(location.href, "_blank"); };
+  } else {
+    fsBtn.style.display = "none";
+  }
 }
 </script>
 </body>
